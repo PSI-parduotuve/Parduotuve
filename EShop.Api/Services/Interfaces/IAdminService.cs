@@ -1,4 +1,5 @@
 using EShop.Api.DTO;
+using EShop.Api.Enum;
 
 namespace EShop.Api.Services.Interfaces;
 
@@ -12,6 +13,6 @@ public interface IAdminService
 
     Task<bool> ChangeUserRoleAsync(
         string userId,
-        string newRole,
+        UserRole newRole,
         string currentAdminId);
 }
