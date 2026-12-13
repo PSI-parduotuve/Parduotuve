@@ -4,7 +4,7 @@ namespace EShop.Api.DTO.Shipments;
 
 public sealed record CreateShipmentRequest(
     int ItemId,
-    string ReceiverId,
+    string ReceiverEmail,   // buvo: ReceiverId
     DeliveryMethod Method,
     string RecipientName,
     string PhoneNumber,

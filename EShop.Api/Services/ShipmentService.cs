@@ -21,7 +21,7 @@ public sealed class ShipmentService : IShipmentService
         string senderId,
         CreateShipmentRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.ReceiverId) ||
+        if (string.IsNullOrWhiteSpace(request.ReceiverEmail) ||
             string.IsNullOrWhiteSpace(request.RecipientName) ||
             string.IsNullOrWhiteSpace(request.PhoneNumber) ||
             string.IsNullOrWhiteSpace(request.Destination))
@@ -29,7 +29,13 @@ public sealed class ShipmentService : IShipmentService
             throw new ArgumentException("Visi gavėjo ir pristatymo laukai yra privalomi.");
         }
 
-        if (request.ReceiverId == senderId)
+        var normalizedEmail = request.ReceiverEmail.Trim().ToUpperInvariant();
+
+        var receiver = await _context.Users
+        .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail)
+        ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+
+        if (receiver.Id == senderId)
         {
             throw new ArgumentException("Negalite siųsti siuntos pats sau.");
         }
@@ -41,14 +47,6 @@ public sealed class ShipmentService : IShipmentService
         if (item.OwnerId != senderId)
         {
             throw new UnauthorizedAccessException("Siuntimą gali sukurti tik prekės savininkas.");
-        }
-
-        var receiverExists = await _context.Users
-            .AnyAsync(u => u.Id == request.ReceiverId);
-
-        if (!receiverExists)
-        {
-            throw new KeyNotFoundException("Gavėjas nerastas.");
         }
 
         var activeExists = await _context.Shipments
@@ -63,7 +61,7 @@ public sealed class ShipmentService : IShipmentService
         {
             ItemId = request.ItemId,
             SenderId = senderId,
-            ReceiverId = request.ReceiverId,
+            ReceiverId = receiver.Id,
             Method = request.Method,
             RecipientName = request.RecipientName.Trim(),
             PhoneNumber = request.PhoneNumber.Trim(),
