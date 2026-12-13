@@ -198,15 +198,15 @@ public async Task<ShipmentResponse> SimulateArrivalAsync(int id, string userId)
     return MapToResponse(shipment, await GetItemNameAsync(shipment.ItemId));
 }
 
-public async Task<ShipmentResponse> ConfirmReceivedAsync(int id, string receiverId)
+public async Task<ShipmentResponse> ConfirmReceivedAsync(int id, string currentUserId)
 {
     var shipment = await _context.Shipments
         .FirstOrDefaultAsync(s =>
             s.Id == id &&
-            (s.SenderId == receiverId || s.ReceiverId == receiverId))
+            (s.SenderId == currentUserId || s.ReceiverId == currentUserId))
         ?? throw new KeyNotFoundException("Siunta nerasta.");
 
-    if (shipment.ReceiverId != receiverId)
+    if (shipment.ReceiverId != currentUserId)
     {
         throw new UnauthorizedAccessException(
             "Tik gavėjas gali patvirtinti siuntos gavimą.");
