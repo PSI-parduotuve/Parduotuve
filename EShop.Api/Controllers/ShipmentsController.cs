@@ -100,6 +100,54 @@ public sealed class ShipmentsController : ControllerBase
         }
     }
 
+// simulation of arrival
+
+[HttpPost("{id:int}/simulate-arrival")]
+public async Task<IActionResult> SimulateArrival(int id)
+{
+    var userId = GetCurrentUserId();
+    if (string.IsNullOrEmpty(userId))
+        return Unauthorized();
+
+    try
+    {
+        return Ok(await _shipmentService.SimulateArrivalAsync(id, userId));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return NotFound(ex.Message);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return BadRequest(ex.Message);
+    }
+}
+
+[HttpPost("{id:int}/confirm-received")]
+public async Task<IActionResult> ConfirmReceived(int id)
+{
+    var userId = GetCurrentUserId();
+    if (string.IsNullOrEmpty(userId))
+        return Unauthorized();
+
+    try
+    {
+        return Ok(await _shipmentService.ConfirmReceivedAsync(id, userId));
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return NotFound(ex.Message);
+    }
+    catch (UnauthorizedAccessException ex)
+    {
+        return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return BadRequest(ex.Message);
+    }
+}
+
     [HttpPost("{id:int}/cancel")]
     public async Task<IActionResult> CancelShipment(int id)
     {

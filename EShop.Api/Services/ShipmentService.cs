@@ -178,6 +178,59 @@ public sealed class ShipmentService : IShipmentService
         await _context.SaveChangesAsync();
     }
 
+public async Task<ShipmentResponse> SimulateArrivalAsync(int id, string userId)
+{
+    var shipment = await _context.Shipments
+        .FirstOrDefaultAsync(s =>
+            s.Id == id &&
+            (s.SenderId == userId || s.ReceiverId == userId))
+        ?? throw new KeyNotFoundException("Siunta nerasta.");
+
+    if (shipment.Status != ShipmentStatus.Shipped)
+    {
+        throw new InvalidOperationException(
+            "Atvykimą galima simuliuoti tik išsiųstai siuntai.");
+    }
+
+    shipment.Status = ShipmentStatus.Arrived;
+    await _context.SaveChangesAsync();
+
+    return MapToResponse(shipment, await GetItemNameAsync(shipment.ItemId));
+}
+
+public async Task<ShipmentResponse> ConfirmReceivedAsync(int id, string receiverId)
+{
+    var shipment = await _context.Shipments
+        .FirstOrDefaultAsync(s =>
+            s.Id == id &&
+            (s.SenderId == receiverId || s.ReceiverId == receiverId))
+        ?? throw new KeyNotFoundException("Siunta nerasta.");
+
+    if (shipment.ReceiverId != receiverId)
+    {
+        throw new UnauthorizedAccessException(
+            "Tik gavėjas gali patvirtinti siuntos gavimą.");
+    }
+
+    if (shipment.Status != ShipmentStatus.Arrived)
+    {
+        throw new InvalidOperationException(
+            "Siuntos gavimą galima patvirtinti tik jai atvykus.");
+    }
+
+    shipment.Status = ShipmentStatus.Delivered;
+    shipment.DeliveredAt = DateTime.UtcNow;
+    await _context.SaveChangesAsync();
+
+    return MapToResponse(shipment, await GetItemNameAsync(shipment.ItemId));
+}
+
+private Task<string?> GetItemNameAsync(int itemId) =>
+    _context.Items
+        .Where(i => i.Id == itemId)
+        .Select(i => i.Name)
+        .FirstOrDefaultAsync();
+
     private static ShipmentResponse MapToResponse(Shipment s, string? itemName) =>
         new(
             s.Id,
