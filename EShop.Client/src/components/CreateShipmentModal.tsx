@@ -6,7 +6,7 @@ import { createShipment } from "../services/shipmentService";
 interface Props {
     itemId: number;
     itemName?: string | null;
-    defaultReceiverEmail?: string;   // was: defaultReceiverId
+    defaultReceiverId?: string;
     onClose: () => void;
     onCreated: () => void;
 }
@@ -14,11 +14,11 @@ interface Props {
 export default function CreateShipmentModal({
     itemId,
     itemName,
-    defaultReceiverEmail = "",
+    defaultReceiverId = "",
     onClose,
     onCreated,
 }: Props) {
-    const [receiverEmail, setReceiverEmail] = useState(defaultReceiverEmail);
+    const [receiverEmail, setReceiverEmail] = useState("");
     const [method, setMethod] = useState<DeliveryMethod>("ParcelLocker");
     const [recipientName, setRecipientName] = useState("");
     const [phoneNumber, setPhoneNumber] = useState("");
@@ -34,7 +34,8 @@ export default function CreateShipmentModal({
         try {
             await createShipment({
                 itemId,
-                receiverEmail: receiverEmail.trim(),
+                receiverId: defaultReceiverId || undefined,
+                receiverEmail: defaultReceiverId ? undefined : receiverEmail.trim(),
                 method,
                 recipientName,
                 phoneNumber,
@@ -67,7 +68,7 @@ export default function CreateShipmentModal({
                     <div className="modal-body">
                         {error && <div className="alert alert-danger py-2">{error}</div>}
 
-                        {!defaultReceiverEmail && (
+                        {!defaultReceiverId && (
                             <div className="mb-3">
                                 <label className="form-label">Gavėjo el. paštas:</label>
                                 <input
