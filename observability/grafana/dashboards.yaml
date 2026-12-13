@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: E-Shop dashboards
+    orgId: 1
+    folder: E-Shop
+    type: file
+    disableDeletion: true
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
