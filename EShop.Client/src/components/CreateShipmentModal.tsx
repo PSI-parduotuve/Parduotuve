@@ -6,7 +6,7 @@ import { createShipment } from "../services/shipmentService";
 interface Props {
     itemId: number;
     itemName?: string | null;
-    defaultReceiverId?: string;
+    defaultReceiverEmail?: string;   // was: defaultReceiverId
     onClose: () => void;
     onCreated: () => void;
 }
@@ -14,11 +14,11 @@ interface Props {
 export default function CreateShipmentModal({
     itemId,
     itemName,
-    defaultReceiverId = "",
+    defaultReceiverEmail = "",
     onClose,
     onCreated,
 }: Props) {
-    const [receiverId, setReceiverId] = useState(defaultReceiverId);
+    const [receiverEmail, setReceiverEmail] = useState(defaultReceiverEmail);
     const [method, setMethod] = useState<DeliveryMethod>("ParcelLocker");
     const [recipientName, setRecipientName] = useState("");
     const [phoneNumber, setPhoneNumber] = useState("");
@@ -34,7 +34,7 @@ export default function CreateShipmentModal({
         try {
             await createShipment({
                 itemId,
-                receiverId: receiverId.trim(),
+                receiverEmail: receiverEmail.trim(),
                 method,
                 recipientName,
                 phoneNumber,
@@ -67,15 +67,15 @@ export default function CreateShipmentModal({
                     <div className="modal-body">
                         {error && <div className="alert alert-danger py-2">{error}</div>}
 
-                        {!defaultReceiverId && (
+                        {!defaultReceiverEmail && (
                             <div className="mb-3">
-                                <label className="form-label">Gavėjo ID:</label>
+                                <label className="form-label">Gavėjo el. paštas:</label>
                                 <input
-                                    type="text"
+                                    type="email"
                                     className="form-control"
-                                    value={receiverId}
-                                    onChange={(e) => setReceiverId(e.target.value)}
-                                    placeholder="Įklijuokite gavėjo naudotojo ID"
+                                    value={receiverEmail}
+                                    onChange={(e) => setReceiverEmail(e.target.value)}
+                                    placeholder="Pvz., jonas@example.com"
                                     required
                                 />
                             </div>

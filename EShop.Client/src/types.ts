@@ -86,7 +86,8 @@ export interface ShipmentResponse {
 
 export interface CreateShipmentRequest {
     itemId: number;
-    receiverId: string;
+    receiverId?: string;
+    receiverEmail?: string;
     method: DeliveryMethod;
     recipientName: string;
     phoneNumber: string;

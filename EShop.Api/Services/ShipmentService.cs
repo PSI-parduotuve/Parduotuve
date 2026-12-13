@@ -4,6 +4,7 @@ using EShop.Api.Enum;
 using EShop.Api.Models;
 using EShop.Api.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Npgsql;
 
 namespace EShop.Api.Services;
@@ -21,19 +22,35 @@ public sealed class ShipmentService : IShipmentService
         string senderId,
         CreateShipmentRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.ReceiverEmail) ||
-            string.IsNullOrWhiteSpace(request.RecipientName) ||
+        if (string.IsNullOrWhiteSpace(request.RecipientName) ||
             string.IsNullOrWhiteSpace(request.PhoneNumber) ||
             string.IsNullOrWhiteSpace(request.Destination))
         {
             throw new ArgumentException("Visi gavėjo ir pristatymo laukai yra privalomi.");
         }
 
-        var normalizedEmail = request.ReceiverEmail.Trim().ToUpperInvariant();
+        
 
-        var receiver = await _context.Users
-        .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail)
-        ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+        IdentityUser receiver;
+
+    if (!string.IsNullOrWhiteSpace(request.ReceiverId))
+    {
+        receiver = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == request.ReceiverId)
+            ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+    }
+    else if (!string.IsNullOrWhiteSpace(request.ReceiverEmail))
+    {
+       var normalizedEmail = request.ReceiverEmail.Trim().ToUpperInvariant();
+
+        receiver = await _context.Users
+            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail)
+            ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+    }
+    else
+    {
+        throw new ArgumentException("Nurodykite gavėją.");
+    }
 
         if (receiver.Id == senderId)
         {
