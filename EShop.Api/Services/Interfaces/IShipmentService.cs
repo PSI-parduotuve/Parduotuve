@@ -8,5 +8,7 @@ public interface IShipmentService
     Task<List<ShipmentResponse>> GetMyShipmentsAsync(string userId);
     Task<ShipmentResponse?> GetByIdAsync(int id, string userId);
     Task<ShipmentResponse> MarkAsShippedAsync(int id, string senderId, string? trackingCode);
+    Task<ShipmentResponse> SimulateArrivalAsync(int id, string userId);
+    Task<ShipmentResponse> ConfirmReceivedAsync(int id, string receiverId);
     Task CancelAsync(int id, string senderId);
 }
