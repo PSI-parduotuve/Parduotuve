@@ -195,6 +195,31 @@ export default function ChatDetails() {
         }
     }
 
+    async function sendShipmentNotice(itemName: string) {
+        try {
+            const res = await fetch(
+                `${API}/conversations/${conversationId}/messages`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        text: `Sveiki! Priimu mainų pasiūlymą. Jūsų daiktas "${itemName}" paruoštas siuntimui.`,
+                    }),
+                }
+            );
+
+            if (!res.ok) {
+                throw new Error("Nepavyko išsiųsti pranešimo.");
+            }
+        } catch (error) {
+            console.error("Klaida siunčiant pranešimą apie siuntą:", error);
+            setError("Siunta sukurta, bet nepavyko išsiųsti pranešimo pokalbyje.");
+        }
+    }
+
     if (loading) {
         return (
             <div className="container mt-4">
@@ -313,9 +338,10 @@ export default function ChatDetails() {
                     itemName={chatInfo.itemName}
                     defaultReceiverId={chatInfo.receiverId}
                     onClose={() => setShowShipmentModal(false)}
-                    onCreated={() =>
-                        alert("Siunta sukurta! Ją rasite skiltyje „Siuntos“.")
-                    }
+                    onCreated={() => {
+                        void sendShipmentNotice(chatInfo.itemName ?? `Prekė #${chatInfo.itemId}`);
+                        alert("Siunta sukurta! Ją rasite skiltyje „Siuntos“.");
+                    }}
                 />
             )}
         </div>
