@@ -25,7 +25,7 @@ public class ShipmentsControllerTests
         new(id, 1, "Striukė", "user-1", "user-2", DeliveryMethod.ParcelLocker, "Jonas", "+37060000000", "Vilnius", null, status, DateTime.UtcNow, null, null);
 
     private static CreateShipmentRequest SampleRequest() =>
-        new(1, "user-2", DeliveryMethod.ParcelLocker, "Jonas", "+37060000000", "Vilnius");
+        new(1, "user-2", null, DeliveryMethod.ParcelLocker, "Jonas", "+37060000000", "Vilnius");
 
     [Fact]
     public async Task CreateShipment_ValidRequest_ReturnsCreatedAtAction()
@@ -110,5 +110,56 @@ public class ShipmentsControllerTests
 
         Assert.IsType<NoContentResult>(await _controller.CancelShipment(10));
         Assert.IsType<BadRequestObjectResult>(await _controller.CancelShipment(11));
+    }
+
+        [Fact]
+    public async Task SimulateArrival_ValidAndErrors_ReturnsExpectedStatus()
+    {
+        _mockService.Setup(s => s.SimulateArrivalAsync(10, "user-1"))
+            .ReturnsAsync(SampleResponse(10, ShipmentStatus.Arrived));
+        _mockService.Setup(s => s.SimulateArrivalAsync(99, "user-1"))
+            .ThrowsAsync(new KeyNotFoundException("Nerasta"));
+        _mockService.Setup(s => s.SimulateArrivalAsync(11, "user-1"))
+            .ThrowsAsync(new InvalidOperationException("Netinkama būsena"));
+
+        Assert.IsType<OkObjectResult>(await _controller.SimulateArrival(10));
+        Assert.IsType<NotFoundObjectResult>(await _controller.SimulateArrival(99));
+        Assert.IsType<BadRequestObjectResult>(await _controller.SimulateArrival(11));
+    }
+
+    [Fact]
+    public async Task SimulateArrival_Unauthenticated_ReturnsUnauthorized()
+    {
+        _controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
+
+        Assert.IsType<UnauthorizedResult>(await _controller.SimulateArrival(10));
+    }
+
+    [Fact]
+    public async Task ConfirmReceived_ValidAndErrors_ReturnsExpectedStatus()
+    {
+        _mockService.Setup(s => s.ConfirmReceivedAsync(10, "user-1"))
+            .ReturnsAsync(SampleResponse(10, ShipmentStatus.Delivered));
+        _mockService.Setup(s => s.ConfirmReceivedAsync(99, "user-1"))
+            .ThrowsAsync(new KeyNotFoundException("Nerasta"));
+        _mockService.Setup(s => s.ConfirmReceivedAsync(11, "user-1"))
+            .ThrowsAsync(new InvalidOperationException("Dar neatvyko"));
+        _mockService.Setup(s => s.ConfirmReceivedAsync(12, "user-1"))
+            .ThrowsAsync(new UnauthorizedAccessException("Tik gavėjas"));
+
+        Assert.IsType<OkObjectResult>(await _controller.ConfirmReceived(10));
+        Assert.IsType<NotFoundObjectResult>(await _controller.ConfirmReceived(99));
+        Assert.IsType<BadRequestObjectResult>(await _controller.ConfirmReceived(11));
+
+        var forbidden = Assert.IsType<ObjectResult>(await _controller.ConfirmReceived(12));
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConfirmReceived_Unauthenticated_ReturnsUnauthorized()
+    {
+        _controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
+
+        Assert.IsType<UnauthorizedResult>(await _controller.ConfirmReceived(10));
     }
 }
