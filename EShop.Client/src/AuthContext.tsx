@@ -1,23 +1,8 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { AuthContext, type User } from "./AuthContextValue";
 
 const API = "http://localhost:5145/api/auth";
-
-type User = {
-    id: string;
-    email: string;
-    roles: string[];
-};
-
-type AuthContextType = {
-  user: User | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<string | null>;
-  register: (email: string, password: string) => Promise<string | null>;
-  logout: () => Promise<void>;
-};
-
-const AuthContext = createContext<AuthContextType | null>(null);
 
 const errorMessages: Record<string, string> = {
   DuplicateUserName: "Vartotojas su tokiu el. paštu jau egzistuoja.",
@@ -30,25 +15,27 @@ const errorMessages: Record<string, string> = {
   PasswordRequiresNonAlphanumeric: "Slaptažodyje turi būti bent vienas simbolis (pvz., !).",
 };
 
+async function fetchUser(): Promise<User | null> {
+  const res = await fetch(`${API}/me`, {
+    credentials: "include",
+  });
+  if (!res.ok) return null;
+
+  const data = await res.json();
+  return {
+    id: data.id,
+    email: data.email,
+    roles: data.roles ?? [],
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function loadUser() {
     try {
-        const res = await fetch(`${API}/me`, {
-            credentials: "include"
-        });
-      if (res.ok) {
-          const data = await res.json();
-          setUser({
-              id: data.id,
-              email: data.email,
-              roles: data.roles ?? []
-          });
-      } else {
-        setUser(null);
-      }
+      setUser(await fetchUser());
     } catch {
       setUser(null);
     } finally {
@@ -57,7 +44,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    loadUser();
+    let active = true;
+
+    void fetchUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function login(email: string, password: string) {
@@ -120,10 +122,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
-  return ctx;
 }

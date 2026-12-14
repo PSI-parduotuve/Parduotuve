@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 import { Link, useNavigate } from "react-router-dom";
 
 type Report = {
@@ -31,6 +31,34 @@ type ReportedComment = {
 
 const API = "http://localhost:5145/api";
 
+async function fetchReports() {
+    const [itemsResponse, commentsResponse] = await Promise.all([
+        fetch(`${API}/reports`, {
+            credentials: "include",
+        }),
+        fetch(`${API}/reports/comments`, {
+            credentials: "include",
+        }),
+    ]);
+
+    if (
+        [itemsResponse.status, commentsResponse.status].some(
+            (status) => status === 401 || status === 403
+        )
+    ) {
+        throw new Error("Neturite moderatoriaus teisių.");
+    }
+
+    if (!itemsResponse.ok || !commentsResponse.ok) {
+        throw new Error("Nepavyko gauti pranešimų.");
+    }
+
+    return {
+        items: (await itemsResponse.json()) as ReportedItem[],
+        comments: (await commentsResponse.json()) as ReportedComment[],
+    };
+}
+
 export default function Moderation() {
     const { user, loading } = useAuth();
     const navigate = useNavigate();
@@ -46,34 +74,16 @@ export default function Moderation() {
 
     const loadReports = async () => {
         try {
-            const [itemsResponse, commentsResponse] = await Promise.all([
-                fetch(`${API}/reports`, {
-                    credentials: "include",
-                }),
-                fetch(`${API}/reports/comments`, {
-                    credentials: "include",
-                }),
-            ]);
-
-            if (
-                [itemsResponse.status, commentsResponse.status].some(
-                    (status) => status === 401 || status === 403
-                )
-            ) {
-                setError("Neturite moderatoriaus teisių.");
-                return;
-            }
-
-            if (!itemsResponse.ok || !commentsResponse.ok) {
-                setError("Nepavyko gauti pranešimų.");
-                return;
-            }
-
-            setItems(await itemsResponse.json());
-            setComments(await commentsResponse.json());
+            const reports = await fetchReports();
+            setItems(reports.items);
+            setComments(reports.comments);
             setError(null);
-        } catch {
-            setError("Nepavyko prisijungti prie serverio.");
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Nepavyko prisijungti prie serverio."
+            );
         }
     };
 
@@ -85,7 +95,27 @@ export default function Moderation() {
             return;
         }
 
-        void loadReports();
+        let active = true;
+
+        void fetchReports()
+            .then((reports) => {
+                if (!active) return;
+                setItems(reports.items);
+                setComments(reports.comments);
+                setError(null);
+            })
+            .catch((error: unknown) => {
+                if (!active) return;
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Nepavyko prisijungti prie serverio."
+                );
+            });
+
+        return () => {
+            active = false;
+        };
     }, [loading, user, canModerate, navigate]);
 
     const dismiss = async (reportId: number) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { ChatMessage, ItemDto } from "../types";
 import * as signalR from "@microsoft/signalr";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 import { getConversations } from "../services/chatService";
 import CreateShipmentModal from "../components/CreateShipmentModal";
 

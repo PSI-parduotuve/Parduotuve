@@ -29,7 +29,7 @@ export default function MyItems() {
   const [shippingItem, setShippingItem] = useState<ItemDto | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingSaved, setIsLoadingSaved] = useState(false);
+  const [isLoadingSaved, setIsLoadingSaved] = useState(true);
   const [statusMessage, setStatusMessage] = useState("");
 
   const [name, setName] = useState("");
@@ -85,8 +85,45 @@ export default function MyItems() {
   };
 
   useEffect(() => {
-    loadItems();
-    loadSavedItems();
+    let active = true;
+
+    void fetch("http://localhost:5145/api/items/mine", {
+      credentials: "include",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: ItemDto[]) => {
+        if (active) setServerItems(data);
+      })
+      .catch(() => {
+        if (active) setStatusMessage("Nepavyko pasiekti API.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    void fetch("http://localhost:5145/api/items/saved", {
+      credentials: "include",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: ItemDto[]) => {
+        if (active) setSavedItems(data);
+      })
+      .catch((error: unknown) => {
+        if (active) console.error("Klaida kraunant įsimintus daiktus:", error);
+      })
+      .finally(() => {
+        if (active) setIsLoadingSaved(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const createItem = async () => {
