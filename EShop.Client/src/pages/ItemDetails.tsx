@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import type { ItemDto, ItemCategory } from "../types";
 import { ItemInteractions } from "../components/ItemInteractions";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 
 const categoryNames: Record<ItemCategory, string> = {
     Clothing: "Drabužiai",
@@ -38,14 +38,15 @@ export default function ItemDetails() {
     const { user } = useAuth();
 
     const [item, setItem] = useState<ItemDto | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const [loadedItemId, setLoadedItemId] = useState<string | null>(null);
+    const isLoading = loadedItemId !== (id ?? null);
     const [isSaved, setIsSaved] = useState(false);
     const [isSavingLoading, setIsSavingLoading] = useState(false);
     const [isStartingChat, setIsStartingChat] = useState(false);
     const [isProposingTrade, setIsProposingTrade] = useState(false);
 
     useEffect(() => {
-        setIsLoading(true);
+        let active = true;
 
         fetch(`http://localhost:5145/api/items/${id}`)
             .then((res) => {
@@ -56,14 +57,14 @@ export default function ItemDetails() {
                 return res.json();
             })
             .then((data: ItemDto) => {
-                setItem(data);
+                if (active) setItem(data);
             })
             .catch((error) => {
                 console.error("Klaida gaunant daiktą:", error);
-                setItem(null);
+                if (active) setItem(null);
             })
             .finally(() => {
-                setIsLoading(false);
+                if (active) setLoadedItemId(id ?? null);
             });
 
         fetch(`http://localhost:5145/api/items/${id}/saved`, {
@@ -71,13 +72,17 @@ export default function ItemDetails() {
         })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
-                if (data && typeof data.isSaved === "boolean") {
+                if (active && data && typeof data.isSaved === "boolean") {
                     setIsSaved(data.isSaved);
                 }
             })
             .catch((err) =>
                 console.error("Klaida tikrinant įsiminimo būseną:", err)
             );
+
+        return () => {
+            active = false;
+        };
     }, [id]);
 
     const handleToggleSave = async () => {
@@ -220,7 +225,7 @@ export default function ItemDetails() {
                 </div>
             )}
 
-            {item && (
+            {!isLoading && item && (
                 <div className="card p-4 shadow-sm">
                     <div className="row">
                         <div
