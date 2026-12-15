@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ItemCategory, ItemDto, ItemFilterState } from "../types";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 
 const categoryLabels: Record<ItemCategory, string> = {
   Clothing: "Drabužiai",

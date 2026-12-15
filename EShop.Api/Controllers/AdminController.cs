@@ -1,15 +1,15 @@
 using System.Security.Claims;
 using EShop.Api.DTO;
 using EShop.Api.Services.Interfaces;
+using EShop.Api.Enum;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EShop.Api.Constants;
 
 namespace EShop.Api.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = RoleConstants.Admin)]
+[Authorize(Roles = nameof(UserRole.Admin))]
 public class AdminController : ControllerBase
 {
     private readonly IAdminService _adminService;
@@ -75,11 +75,6 @@ public class AdminController : ControllerBase
         string userId,
         ChangeUserRoleRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.NewRole))
-        {
-            return BadRequest("Nauja rolė yra privaloma.");
-        }
-
         var currentAdminId = User.FindFirstValue(
             ClaimTypes.NameIdentifier);
 

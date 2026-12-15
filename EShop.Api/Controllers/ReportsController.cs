@@ -4,7 +4,7 @@ using EShop.Api.Services;
 using EShop.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EShop.Api.Constants;
+using EShop.Api.Enum;
 
 namespace EShop.Api.Controllers;
 
@@ -79,21 +79,21 @@ public sealed class ReportsController : ControllerBase
         }
     }
 
-    [Authorize(Roles = $"{RoleConstants.Moderator},{RoleConstants.Admin}")]
+    [Authorize(Roles = $"{nameof(UserRole.Moderator)},{nameof(UserRole.Admin)}")]
     [HttpGet]
     public async Task<ActionResult<List<ReportedItemResponse>>> GetReportedItems()
     {
         return Ok(await _reportService.GetReportedItemsAsync());
     }
 
-    [Authorize(Roles = $"{RoleConstants.Moderator},{RoleConstants.Admin}")]
+    [Authorize(Roles = $"{nameof(UserRole.Moderator)},{nameof(UserRole.Admin)}")]
     [HttpGet("comments")]
     public async Task<ActionResult<List<ReportedCommentResponse>>> GetReportedComments()
     {
         return Ok(await _reportService.GetReportedCommentsAsync());
     }
 
-    [Authorize(Roles = $"{RoleConstants.Moderator},{RoleConstants.Admin}")]
+    [Authorize(Roles = $"{nameof(UserRole.Moderator)},{nameof(UserRole.Admin)}")]
     [HttpPost("{reportId:int}/dismiss")]
     public async Task<IActionResult> DismissReport(int reportId)
     {

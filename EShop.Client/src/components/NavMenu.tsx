@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 import OnlineUsers from "./OnlineUsers";
 
 export default function NavMenu() {

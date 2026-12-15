@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 import { useNavigate, Link } from "react-router-dom";
 import type { ItemDto, ItemCategory } from "../types";
 
@@ -79,6 +79,30 @@ function createEditForm(item: ItemDto): EditItemForm {
     };
 }
 
+async function fetchAdminUsers(): Promise<AdminUser[]> {
+    const response = await fetch(`${API}/admin/users`, {
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw new Error("Nepavyko gauti naudotojų.");
+    }
+
+    return response.json();
+}
+
+async function fetchAdminItems(): Promise<ItemDto[]> {
+    const response = await fetch(`${API}/items`, {
+        credentials: "include",
+    });
+
+    if (!response.ok) {
+        throw new Error("Nepavyko gauti skelbimų.");
+    }
+
+    return response.json();
+}
+
 export default function AdminPage() {
     const { user, loading } = useAuth();
     const navigate = useNavigate();
@@ -87,11 +111,11 @@ export default function AdminPage() {
     const [users, setUsers] = useState<AdminUser[]>([]);
     const [selectedRoles, setSelectedRoles] =
         useState<Record<string, string>>({});
-    const [loadingUsers, setLoadingUsers] = useState(false);
+    const [loadingUsers, setLoadingUsers] = useState(true);
 
     // Skelbimų valdymo būsenos
     const [items, setItems] = useState<ItemDto[]>([]);
-    const [loadingItems, setLoadingItems] = useState(false);
+    const [loadingItems, setLoadingItems] = useState(true);
 
     // Skelbimo redagavimo būsenos
     const [editingItem, setEditingItem] = useState<ItemDto | null>(null);
@@ -106,21 +130,9 @@ export default function AdminPage() {
 
     // Gaunami visi naudotojai
     async function loadUsers() {
-        setLoadingUsers(true);
-        setError(null);
-
         try {
-            const response = await fetch(`${API}/admin/users`, {
-                credentials: "include",
-            });
-
-            if (!response.ok) {
-                setError("Nepavyko gauti naudotojų.");
-                return;
-            }
-
-            const data: AdminUser[] = await response.json();
-
+            const data = await fetchAdminUsers();
+            setError(null);
             setUsers(data);
 
             const roles: Record<string, string> = {};
@@ -130,8 +142,12 @@ export default function AdminPage() {
             });
 
             setSelectedRoles(roles);
-        } catch {
-            setError("Nepavyko prisijungti prie serverio.");
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Nepavyko prisijungti prie serverio."
+            );
         } finally {
             setLoadingUsers(false);
         }
@@ -139,24 +155,16 @@ export default function AdminPage() {
 
     // Gaunami visi skelbimai
     async function loadItems() {
-        setLoadingItems(true);
-        setError(null);
-
         try {
-            const response = await fetch(`${API}/items`, {
-                credentials: "include",
-            });
-
-            if (!response.ok) {
-                setError("Nepavyko gauti skelbimų.");
-                return;
-            }
-
-            const data: ItemDto[] = await response.json();
-
+            const data = await fetchAdminItems();
+            setError(null);
             setItems(data);
-        } catch {
-            setError("Nepavyko prisijungti prie serverio.");
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Nepavyko prisijungti prie serverio."
+            );
         } finally {
             setLoadingItems(false);
         }
@@ -171,8 +179,42 @@ export default function AdminPage() {
             return;
         }
 
-        void loadUsers();
-        void loadItems();
+        let active = true;
+
+        void Promise.all([fetchAdminUsers(), fetchAdminItems()])
+            .then(([loadedUsers, loadedItems]) => {
+                if (!active) return;
+
+                setUsers(loadedUsers);
+                setSelectedRoles(
+                    Object.fromEntries(
+                        loadedUsers.map((adminUser) => [
+                            adminUser.id,
+                            adminUser.roles[0] ?? "",
+                        ])
+                    )
+                );
+                setItems(loadedItems);
+                setError(null);
+            })
+            .catch((error: unknown) => {
+                if (!active) return;
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Nepavyko prisijungti prie serverio."
+                );
+            })
+            .finally(() => {
+                if (active) {
+                    setLoadingUsers(false);
+                    setLoadingItems(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
     }, [loading, isAdmin, navigate]);
 
     // Keičiama naudotojo rolė
@@ -206,6 +248,7 @@ export default function AdminPage() {
             }
 
             setSuccess("Naudotojo rolė sėkmingai pakeista.");
+            setLoadingUsers(true);
             await loadUsers();
         } catch {
             setError("Nepavyko prisijungti prie serverio.");
@@ -249,6 +292,7 @@ export default function AdminPage() {
                     : "Naudotojas užblokuotas."
             );
 
+            setLoadingUsers(true);
             await loadUsers();
         } catch {
             setError("Nepavyko prisijungti prie serverio.");
@@ -343,6 +387,7 @@ export default function AdminPage() {
                 return;
             }
 
+            setLoadingItems(true);
             await loadItems();
 
             setEditingItem(null);

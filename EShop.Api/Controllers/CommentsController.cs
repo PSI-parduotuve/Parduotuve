@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using EShop.Api.DTO;
 using EShop.Api.Models;
+using EShop.Api.Enum;
 using EShop.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -68,7 +69,7 @@ public class ItemInteractionsController : ControllerBase
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
-        var deleted = User.IsInRole("Moderator")
+        var deleted = User.IsInRole(UserRole.Moderator.ToString())
             ? await _service.DeleteCommentAsModeratorAsync(commentId)
             : await _service.DeleteCommentAsync(commentId, userId);
 

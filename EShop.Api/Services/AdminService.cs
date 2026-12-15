@@ -1,7 +1,7 @@
 using EShop.Api.DTO;
 using EShop.Api.Services.Interfaces;
+using EShop.Api.Enum;
 using Microsoft.AspNetCore.Identity;
-using EShop.Api.Constants;
 
 namespace EShop.Api.Services;
 
@@ -9,13 +9,6 @@ public class AdminService : IAdminService
 {
     private readonly UserManager<IdentityUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
-
-    private static readonly string[] AllowedRoles =
-    [
-        RoleConstants.User,
-        RoleConstants.Moderator,
-        RoleConstants.Admin
-    ];
 
     public AdminService(
         UserManager<IdentityUser> userManager,
@@ -40,7 +33,7 @@ public class AdminService : IAdminService
                 Id = user.Id,
                 UserName = user.UserName,
                 Email = user.Email,
-                Roles = roles.ToList(),
+                Roles = roles.Select(role => System.Enum.Parse<UserRole>(role)).ToList(),
                 IsBlocked = user.LockoutEnd.HasValue &&
                             user.LockoutEnd.Value > DateTimeOffset.UtcNow
             });
@@ -66,7 +59,8 @@ public class AdminService : IAdminService
                 "Negalite užblokuoti savo paskyros.");
         }
 
-        if (await _userManager.IsInRoleAsync(user, RoleConstants.Admin))
+        if (await _userManager.IsInRoleAsync(
+                user, UserRole.Admin.ToString()))
         {
             throw new InvalidOperationException(
                 "Negalima užblokuoti administratoriaus.");
@@ -120,7 +114,7 @@ public class AdminService : IAdminService
 
     public async Task<bool> ChangeUserRoleAsync(
         string userId,
-        string newRole,
+        UserRole newRole,
         string currentAdminId)
     {
         var user = await _userManager.FindByIdAsync(userId);
@@ -136,15 +130,12 @@ public class AdminService : IAdminService
                 "Negalite keisti savo rolės.");
         }
 
-        if (!AllowedRoles.Contains(
-                newRole,
-                StringComparer.OrdinalIgnoreCase))
+        if (!System.Enum.IsDefined(newRole))
         {
             throw new ArgumentException("Nurodyta netinkama rolė.");
         }
 
-        var role = AllowedRoles.First(
-            r => r.Equals(newRole, StringComparison.OrdinalIgnoreCase));
+        var role = newRole.ToString();
 
         if (!await _roleManager.RoleExistsAsync(role))
         {
@@ -154,9 +145,11 @@ public class AdminService : IAdminService
 
         var currentRoles = await _userManager.GetRolesAsync(user);
 
-        if (currentRoles.Contains(RoleConstants.Admin) && role != RoleConstants.Admin)
+        if (currentRoles.Contains(UserRole.Admin.ToString()) &&
+            newRole != UserRole.Admin)
         {
-            var admins = await _userManager.GetUsersInRoleAsync(RoleConstants.Admin);
+            var admins = await _userManager.GetUsersInRoleAsync(
+                UserRole.Admin.ToString());
 
             if (admins.Count <= 1)
             {

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../AuthContext';
+import React, { useCallback, useState, useEffect } from 'react';
+import { useAuth } from '../AuthContextValue';
 
 const API_BASE = "http://localhost:5145/api/items";
 
@@ -27,29 +27,7 @@ export const ItemInteractions: React.FC<Props> = ({ itemId }) => {
     const [commentReportId, setCommentReportId] = useState<number | null>(null);
     const [commentReportReason, setCommentReportReason] = useState('');
 
-    useEffect(() => {
-        fetchLikes();
-        fetchComments();
-    }, [itemId, user]);
-
-    const fetchLikes = async () => {
-        try {
-            const res = await fetch(`${API_BASE}/${itemId}/likes`, {
-                credentials: 'include',
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setLikes(data.totalLikes);
-                if (typeof data.isLiked === 'boolean') {
-                    setIsLiked(data.isLiked);
-                }
-            }
-        } catch (err) {
-            console.error('Klaida gaunant patiktukus:', err);
-        }
-    };
-
-    const fetchComments = async () => {
+    const fetchComments = useCallback(async () => {
         try {
             const res = await fetch(`${API_BASE}/${itemId}/comments`, {
                 credentials: 'include',
@@ -61,7 +39,41 @@ export const ItemInteractions: React.FC<Props> = ({ itemId }) => {
         } catch (err) {
             console.error('Klaida gaunant komentarus:', err);
         }
-    };
+    }, [itemId]);
+
+    useEffect(() => {
+        let active = true;
+
+        void fetch(`${API_BASE}/${itemId}/likes`, {
+            credentials: 'include',
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!active || !data) return;
+                setLikes(data.totalLikes);
+                if (typeof data.isLiked === 'boolean') {
+                    setIsLiked(data.isLiked);
+                }
+            })
+            .catch((err) => {
+                if (active) console.error('Klaida gaunant patiktukus:', err);
+            });
+
+        void fetch(`${API_BASE}/${itemId}/comments`, {
+            credentials: 'include',
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (active && data) setComments(data);
+            })
+            .catch((err) => {
+                if (active) console.error('Klaida gaunant komentarus:', err);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [itemId, user]);
 
     const handleLike = async () => {
         setError(null);

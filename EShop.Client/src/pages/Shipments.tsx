@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "../AuthContextValue";
 import type { DeliveryMethod, ShipmentResponse, ShipmentStatus } from "../types";
 import {
     cancelShipment,
@@ -36,11 +36,10 @@ export default function Shipments() {
     const [busyId, setBusyId] = useState<number | null>(null);
 
     async function loadShipments() {
-        setLoading(true);
-        setError(null);
         try {
             const data = await getMyShipments();
             setShipments(data);
+            setError(null);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nepavyko gauti siuntų.");
         } finally {
@@ -54,7 +53,30 @@ export default function Shipments() {
             navigate("/login");
             return;
         }
-        void loadShipments();
+
+        let active = true;
+
+        void getMyShipments()
+            .then((data) => {
+                if (!active) return;
+                setShipments(data);
+                setError(null);
+            })
+            .catch((err: unknown) => {
+                if (!active) return;
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Nepavyko gauti siuntų."
+                );
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
     }, [authLoading, user, navigate]);
 
     async function handleShip(id: number) {
@@ -64,6 +86,7 @@ export default function Shipments() {
         try {
             await markAsShipped(id, trackingInputs[id]);
             setSuccess("Siunta pažymėta kaip išsiųsta!");
+            setLoading(true);
             await loadShipments();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nepavyko išsiųsti siuntos.");
@@ -111,6 +134,7 @@ async function handleConfirmReceived(id: number) {
         try {
             await cancelShipment(id);
             setSuccess("Siunta atšaukta.");
+            setLoading(true);
             await loadShipments();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Nepavyko atšaukti siuntos.");
