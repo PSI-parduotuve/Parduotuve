@@ -4,8 +4,10 @@ import { useAuth } from "../AuthContextValue";
 import type { DeliveryMethod, ShipmentResponse, ShipmentStatus } from "../types";
 import {
     cancelShipment,
+    confirmReceived,
     getMyShipments,
     markAsShipped,
+    simulateArrival,
 } from "../services/shipmentService";
 
 const methodLabels: Record<DeliveryMethod, string> = {
@@ -17,6 +19,7 @@ const methodLabels: Record<DeliveryMethod, string> = {
 const statusConfig: Record<ShipmentStatus, { label: string; badge: string }> = {
     Created: { label: "Paruošta siuntimui", badge: "bg-warning text-dark" },
     Shipped: { label: "Išsiųsta", badge: "bg-primary" },
+    Arrived: { label: "Atvyko, laukia atsiėmimo", badge: "bg-info text-dark" },
     Delivered: { label: "Gauta / Pristatyta", badge: "bg-success" },
     Cancelled: { label: "Atšaukta", badge: "bg-secondary" },
 };
@@ -91,6 +94,37 @@ export default function Shipments() {
             setBusyId(null);
         }
     }
+
+async function handleSimulateArrival(id: number) {
+    setBusyId(id);
+    setError(null);
+    setSuccess(null);
+    try {
+        await simulateArrival(id);
+        setSuccess("Siunta atvyko į paskirties vietą (simuliacija).");
+        await loadShipments();
+    } catch (err) {
+        setError(err instanceof Error ? err.message : "Nepavyko simuliuoti atvykimo.");
+    } finally {
+        setBusyId(null);
+    }
+}
+
+async function handleConfirmReceived(id: number) {
+    if (!window.confirm("Ar tikrai gavote šią siuntą?")) return;
+    setBusyId(id);
+    setError(null);
+    setSuccess(null);
+    try {
+        await confirmReceived(id);
+        setSuccess("Siunta pažymėta kaip gauta!");
+        await loadShipments();
+    } catch (err) {
+        setError(err instanceof Error ? err.message : "Nepavyko patvirtinti gavimo.");
+    } finally {
+        setBusyId(null);
+    }
+}
 
     async function handleCancel(id: number) {
         if (!window.confirm("Ar tikrai norite atšaukti šią siuntą?")) return;
@@ -212,6 +246,32 @@ export default function Shipments() {
                                 onClick={() => void handleCancel(s.id)}
                             >
                                 Atšaukti
+                            </button>
+                        </div>
+                    )}
+                    {s.status === "Shipped" && (
+                        <div className="border-top pt-3 mt-2">
+                            {/* demo button */}
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm"
+                                disabled={busyId === s.id}
+                                onClick={() => void handleSimulateArrival(s.id)}
+                            >
+                                Simuliuoti atvykimą (demo)
+                            </button>
+                        </div>
+                    )}
+
+                    {s.status === "Arrived" && s.receiverId === user?.id && (
+                        <div className="border-top pt-3 mt-2">
+                            <button
+                                type="button"
+                                className="btn btn-success btn-sm"
+                                disabled={busyId === s.id}
+                                onClick={() => void handleConfirmReceived(s.id)}
+                            >
+                                Gavau siuntą
                             </button>
                         </div>
                     )}

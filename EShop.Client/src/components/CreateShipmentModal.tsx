@@ -18,7 +18,7 @@ export default function CreateShipmentModal({
     onClose,
     onCreated,
 }: Props) {
-    const [receiverId, setReceiverId] = useState(defaultReceiverId);
+    const [receiverEmail, setReceiverEmail] = useState("");
     const [method, setMethod] = useState<DeliveryMethod>("ParcelLocker");
     const [recipientName, setRecipientName] = useState("");
     const [phoneNumber, setPhoneNumber] = useState("");
@@ -34,7 +34,8 @@ export default function CreateShipmentModal({
         try {
             await createShipment({
                 itemId,
-                receiverId: receiverId.trim(),
+                receiverId: defaultReceiverId || undefined,
+                receiverEmail: defaultReceiverId ? undefined : receiverEmail.trim(),
                 method,
                 recipientName,
                 phoneNumber,
@@ -69,13 +70,13 @@ export default function CreateShipmentModal({
 
                         {!defaultReceiverId && (
                             <div className="mb-3">
-                                <label className="form-label">Gavėjo ID:</label>
+                                <label className="form-label">Gavėjo el. paštas:</label>
                                 <input
-                                    type="text"
+                                    type="email"
                                     className="form-control"
-                                    value={receiverId}
-                                    onChange={(e) => setReceiverId(e.target.value)}
-                                    placeholder="Įklijuokite gavėjo naudotojo ID"
+                                    value={receiverEmail}
+                                    onChange={(e) => setReceiverEmail(e.target.value)}
+                                    placeholder="Pvz., jonas@example.com"
                                     required
                                 />
                             </div>

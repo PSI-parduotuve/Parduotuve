@@ -42,6 +42,22 @@ export async function markAsShipped(
     return handleResponse<ShipmentResponse>(response);
 }
 
+export async function simulateArrival(id: number): Promise<ShipmentResponse> {
+    const response = await fetch(`${API}/${id}/simulate-arrival`, {
+        method: "POST",
+        credentials: "include",
+    });
+    return handleResponse<ShipmentResponse>(response);
+}
+
+export async function confirmReceived(id: number): Promise<ShipmentResponse> {
+    const response = await fetch(`${API}/${id}/confirm-received`, {
+        method: "POST",
+        credentials: "include",
+    });
+    return handleResponse<ShipmentResponse>(response);
+}
+
 export async function cancelShipment(id: number): Promise<void> {
     const response = await fetch(`${API}/${id}/cancel`, {
         method: "POST",

@@ -65,7 +65,7 @@ export interface ChatMessage {
 
 export type DeliveryMethod = "ParcelLocker" | "Courier" | "PostOffice";
 
-export type ShipmentStatus = "Created" | "Shipped" | "Delivered" | "Cancelled";
+export type ShipmentStatus = "Created" | "Shipped" | "Arrived" | "Delivered" | "Cancelled";
 
 export interface ShipmentResponse {
     id: number;
@@ -86,7 +86,8 @@ export interface ShipmentResponse {
 
 export interface CreateShipmentRequest {
     itemId: number;
-    receiverId: string;
+    receiverId?: string;
+    receiverEmail?: string;
     method: DeliveryMethod;
     recipientName: string;
     phoneNumber: string;

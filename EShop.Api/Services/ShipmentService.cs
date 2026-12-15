@@ -4,6 +4,7 @@ using EShop.Api.Enum;
 using EShop.Api.Models;
 using EShop.Api.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Npgsql;
 
 namespace EShop.Api.Services;
@@ -21,15 +22,37 @@ public sealed class ShipmentService : IShipmentService
         string senderId,
         CreateShipmentRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.ReceiverId) ||
-            string.IsNullOrWhiteSpace(request.RecipientName) ||
+        if (string.IsNullOrWhiteSpace(request.RecipientName) ||
             string.IsNullOrWhiteSpace(request.PhoneNumber) ||
             string.IsNullOrWhiteSpace(request.Destination))
         {
             throw new ArgumentException("Visi gavėjo ir pristatymo laukai yra privalomi.");
         }
 
-        if (request.ReceiverId == senderId)
+        
+
+        IdentityUser receiver;
+
+    if (!string.IsNullOrWhiteSpace(request.ReceiverId))
+    {
+        receiver = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == request.ReceiverId)
+            ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+    }
+    else if (!string.IsNullOrWhiteSpace(request.ReceiverEmail))
+    {
+       var normalizedEmail = request.ReceiverEmail.Trim().ToUpperInvariant();
+
+        receiver = await _context.Users
+            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail)
+            ?? throw new KeyNotFoundException("Gavėjas nerastas.");
+    }
+    else
+    {
+        throw new ArgumentException("Nurodykite gavėją.");
+    }
+
+        if (receiver.Id == senderId)
         {
             throw new ArgumentException("Negalite siųsti siuntos pats sau.");
         }
@@ -41,14 +64,6 @@ public sealed class ShipmentService : IShipmentService
         if (item.OwnerId != senderId)
         {
             throw new UnauthorizedAccessException("Siuntimą gali sukurti tik prekės savininkas.");
-        }
-
-        var receiverExists = await _context.Users
-            .AnyAsync(u => u.Id == request.ReceiverId);
-
-        if (!receiverExists)
-        {
-            throw new KeyNotFoundException("Gavėjas nerastas.");
         }
 
         var activeExists = await _context.Shipments
@@ -63,7 +78,7 @@ public sealed class ShipmentService : IShipmentService
         {
             ItemId = request.ItemId,
             SenderId = senderId,
-            ReceiverId = request.ReceiverId,
+            ReceiverId = receiver.Id,
             Method = request.Method,
             RecipientName = request.RecipientName.Trim(),
             PhoneNumber = request.PhoneNumber.Trim(),
@@ -177,6 +192,59 @@ public sealed class ShipmentService : IShipmentService
         shipment.Status = ShipmentStatus.Cancelled;
         await _context.SaveChangesAsync();
     }
+
+public async Task<ShipmentResponse> SimulateArrivalAsync(int id, string userId)
+{
+    var shipment = await _context.Shipments
+        .FirstOrDefaultAsync(s =>
+            s.Id == id &&
+            (s.SenderId == userId || s.ReceiverId == userId))
+        ?? throw new KeyNotFoundException("Siunta nerasta.");
+
+    if (shipment.Status != ShipmentStatus.Shipped)
+    {
+        throw new InvalidOperationException(
+            "Atvykimą galima simuliuoti tik išsiųstai siuntai.");
+    }
+
+    shipment.Status = ShipmentStatus.Arrived;
+    await _context.SaveChangesAsync();
+
+    return MapToResponse(shipment, await GetItemNameAsync(shipment.ItemId));
+}
+
+public async Task<ShipmentResponse> ConfirmReceivedAsync(int id, string currentUserId)
+{
+    var shipment = await _context.Shipments
+        .FirstOrDefaultAsync(s =>
+            s.Id == id &&
+            (s.SenderId == currentUserId || s.ReceiverId == currentUserId))
+        ?? throw new KeyNotFoundException("Siunta nerasta.");
+
+    if (shipment.ReceiverId != currentUserId)
+    {
+        throw new UnauthorizedAccessException(
+            "Tik gavėjas gali patvirtinti siuntos gavimą.");
+    }
+
+    if (shipment.Status != ShipmentStatus.Arrived)
+    {
+        throw new InvalidOperationException(
+            "Siuntos gavimą galima patvirtinti tik jai atvykus.");
+    }
+
+    shipment.Status = ShipmentStatus.Delivered;
+    shipment.DeliveredAt = DateTime.UtcNow;
+    await _context.SaveChangesAsync();
+
+    return MapToResponse(shipment, await GetItemNameAsync(shipment.ItemId));
+}
+
+private Task<string?> GetItemNameAsync(int itemId) =>
+    _context.Items
+        .Where(i => i.Id == itemId)
+        .Select(i => i.Name)
+        .FirstOrDefaultAsync();
 
     private static ShipmentResponse MapToResponse(Shipment s, string? itemName) =>
         new(
