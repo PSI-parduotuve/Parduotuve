@@ -1,6 +1,7 @@
 using EShop.Api.Data;
 using EShop.Api.DTO.Shipments;
 using EShop.Api.Enum;
+using EShop.Api.Models;
 using EShop.Api.Models.Items;
 using EShop.Api.Services;
 using Microsoft.AspNetCore.Identity;
@@ -26,7 +27,19 @@ public class ShipmentServiceTests
                 Email = "receiver@example.com",
                 NormalizedEmail = "RECEIVER@EXAMPLE.COM"
             });
-        context.Items.Add(new Clothing { Id = 1, Name = "Batai", OwnerId = "sender-1" });
+        context.Items.AddRange(
+            new Clothing { Id = 1, Name = "Batai", OwnerId = "sender-1" },
+            new Clothing { Id = 10, Name = "Kepurė", OwnerId = "receiver-1" });
+        context.TradeOffers.Add(new TradeOffer
+        {
+            Id = 1,
+            ConversationId = 1,
+            ProposerId = "sender-1",
+            ReceiverId = "receiver-1",
+            OfferedItemId = 1,
+            RequestedItemId = 10,
+            Status = TradeOfferStatus.Accepted
+        });
         await context.SaveChangesAsync();
 
         return (context, new ShipmentService(context));
@@ -63,6 +76,24 @@ public class ShipmentServiceTests
         Assert.Equal("receiver-1", result.ReceiverId);
     }
 
+    [Fact]
+    public async Task CreateAsync_WithoutAcceptedTradeOffer_ThrowsInvalidOperation()
+    {
+        var context = TestHelpers.CreateInMemoryContext();
+        await using var _ = context;
+
+        context.Users.AddRange(
+            new IdentityUser { Id = "u1", Email = "u1@example.com", NormalizedEmail = "U1@EXAMPLE.COM" },
+            new IdentityUser { Id = "u2", Email = "u2@example.com", NormalizedEmail = "U2@EXAMPLE.COM" });
+        context.Items.Add(new Clothing { Id = 50, Name = "Paltas", OwnerId = "u1" });
+        await context.SaveChangesAsync();
+
+        var service = new ShipmentService(context);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CreateAsync("u1", ValidRequest(itemId: 50, receiverId: "u2")));
+    }
+
     [Theory]
     [InlineData("", "+37061111111", "Kaunas", "receiver-1")]
     [InlineData("Petras", "+37061111111", "Kaunas", "sender-1")]
@@ -90,7 +121,7 @@ public class ShipmentServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync("sender-1", ValidRequest()));
     }
 
-[Fact]
+    [Fact]
     public async Task CreateAsync_ReceiverByEmail_IsCaseInsensitiveAndStoresReceiverId()
     {
         var (context, service) = await CreateSeededServiceAsync();
@@ -130,7 +161,7 @@ public class ShipmentServiceTests
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.CreateAsync("sender-1", EmailRequest(null)));
     }
-   
+
     [Fact]
     public async Task GetMyShipmentsAndGetById_FiltersByParticipant()
     {
@@ -158,7 +189,19 @@ public class ShipmentServiceTests
         Assert.Equal(ShipmentStatus.Shipped, shipped1.Status);
         Assert.StartsWith("LT", shipped1.TrackingCode);
 
-        context.Items.Add(new Clothing { Id = 2, Name = "Striukė", OwnerId = "sender-1" });
+        context.Items.AddRange(
+            new Clothing { Id = 2, Name = "Striukė", OwnerId = "sender-1" },
+            new Clothing { Id = 11, Name = "Šalikas", OwnerId = "receiver-1" });
+        context.TradeOffers.Add(new TradeOffer
+        {
+            Id = 2,
+            ConversationId = 2,
+            ProposerId = "sender-1",
+            ReceiverId = "receiver-1",
+            OfferedItemId = 2,
+            RequestedItemId = 11,
+            Status = TradeOfferStatus.Accepted
+        });
         await context.SaveChangesAsync();
         var s2 = await service.CreateAsync("sender-1", ValidRequest(itemId: 2));
         var shipped2 = await service.MarkAsShippedAsync(s2.Id, "sender-1", "DPD-123");
@@ -166,7 +209,7 @@ public class ShipmentServiceTests
     }
 
     [Fact]
-    public async Task CancelAsync_CreatedAllowsRecreate_ShippedThrows()
+    public async Task CancelAsync_CreatedCancelsPairedTradeAndAllowsNewOffer_ShippedThrows()
     {
         var (context, service) = await CreateSeededServiceAsync();
         await using var _ = context;
@@ -174,6 +217,19 @@ public class ShipmentServiceTests
         var s1 = await service.CreateAsync("sender-1", ValidRequest());
         await service.CancelAsync(s1.Id, "sender-1");
         Assert.Equal(ShipmentStatus.Cancelled, (await service.GetByIdAsync(s1.Id, "sender-1"))!.Status);
+        Assert.Equal(TradeOfferStatus.Cancelled, (await context.TradeOffers.FindAsync(1))!.Status);
+
+        context.TradeOffers.Add(new TradeOffer
+        {
+            Id = 3,
+            ConversationId = 1,
+            ProposerId = "sender-1",
+            ReceiverId = "receiver-1",
+            OfferedItemId = 1,
+            RequestedItemId = 10,
+            Status = TradeOfferStatus.Accepted
+        });
+        await context.SaveChangesAsync();
 
         var s2 = await service.CreateAsync("sender-1", ValidRequest());
         await service.MarkAsShippedAsync(s2.Id, "sender-1", "LT999");
@@ -181,7 +237,7 @@ public class ShipmentServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CancelAsync(s2.Id, "sender-1"));
     }
 
-[Fact]
+    [Fact]
     public async Task SimulateArrivalAsync_ShippedShipment_BecomesArrived()
     {
         var (context, service) = await CreateSeededServiceAsync();
@@ -234,6 +290,27 @@ public class ShipmentServiceTests
     }
 
     [Fact]
+    public async Task ConfirmReceivedAsync_BothShipmentsDelivered_CompletesTradeOffer()
+    {
+        var (context, service) = await CreateSeededServiceAsync();
+        await using var _ = context;
+
+        var s1 = await service.CreateAsync("sender-1", ValidRequest(itemId: 1, receiverId: "receiver-1"));
+        await service.MarkAsShippedAsync(s1.Id, "sender-1", null);
+        await service.SimulateArrivalAsync(s1.Id, "receiver-1");
+        await service.ConfirmReceivedAsync(s1.Id, "receiver-1");
+
+        Assert.Equal(TradeOfferStatus.Accepted, (await context.TradeOffers.FindAsync(1))!.Status);
+
+        var s2 = await service.CreateAsync("receiver-1", ValidRequest(itemId: 10, receiverId: "sender-1"));
+        await service.MarkAsShippedAsync(s2.Id, "receiver-1", null);
+        await service.SimulateArrivalAsync(s2.Id, "sender-1");
+        await service.ConfirmReceivedAsync(s2.Id, "sender-1");
+
+        Assert.Equal(TradeOfferStatus.Completed, (await context.TradeOffers.FindAsync(1))!.Status);
+    }
+
+    [Fact]
     public async Task ConfirmReceivedAsync_Sender_ThrowsUnauthorizedAccess()
     {
         var (context, service) = await CreateSeededServiceAsync();
@@ -265,7 +342,7 @@ public class ShipmentServiceTests
         var (context, service) = await CreateSeededServiceAsync();
         await using var _ = context;
 
-        var shipped = await CreateShippedAsync(service); // Shipped, never arrived
+        var shipped = await CreateShippedAsync(service);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ConfirmReceivedAsync(shipped.Id, "receiver-1"));
@@ -283,5 +360,4 @@ public class ShipmentServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ConfirmReceivedAsync(arrived.Id, "receiver-1"));
     }
-
 }
