@@ -95,13 +95,14 @@ public class ItemsController : ControllerBase
             new { id = createdItem.Id },
             createdItem);
     }
+
     [Authorize]
     [HttpPatch("{id}")]
     public async Task<IActionResult> UpdateItem(
-    int id,
-    UpdateItemRequest request)
+        int id,
+        UpdateItemRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
+        if (request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
             return BadRequest("Prekės pavadinimas yra privalomas.");
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -112,20 +113,23 @@ public class ItemsController : ControllerBase
         var isStaff = User.IsInRole(RoleConstants.Admin) ||
               User.IsInRole(RoleConstants.Moderator);
 
-        var updated = isStaff
-            ? await _itemService.UpdateAsStaffAsync(id, request)
-            : await _itemService.UpdateAsync(id, request, userId);
-
-        if (!updated)
-            return NotFound("Prekė nerasta arba neturite teisės jos redaguoti.");
-
-        if (request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
+        try
         {
-            return BadRequest("Prekės pavadinimas negali būti tuščias.");
-        }
+            var updated = isStaff
+                ? await _itemService.UpdateAsStaffAsync(id, request)
+                : await _itemService.UpdateAsync(id, request, userId);
 
-        return NoContent();
+            if (!updated)
+                return NotFound("Prekė nerasta arba neturite teisės jos redaguoti.");
+
+            return NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
     }
+
     [Authorize]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteItem(int id)
@@ -138,14 +142,21 @@ public class ItemsController : ControllerBase
         var isStaff = User.IsInRole(RoleConstants.Moderator) ||
               User.IsInRole(RoleConstants.Admin);
 
-        var deleted = isStaff
-            ? await _itemService.DeleteAsStaffAsync(id)
-            : await _itemService.DeleteAsync(id, userId);
+        try
+        {
+            var deleted = isStaff
+                ? await _itemService.DeleteAsStaffAsync(id)
+                : await _itemService.DeleteAsync(id, userId);
 
-        if (!deleted)
-            return NotFound();
+            if (!deleted)
+                return NotFound();
 
-        return NoContent();
+            return NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
     }
 
     [HttpPost("upload")]
