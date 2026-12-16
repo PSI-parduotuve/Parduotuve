@@ -92,4 +92,27 @@ export interface CreateShipmentRequest {
     recipientName: string;
     phoneNumber: string;
     destination: string;
+    tradeOfferId?: number;
+}
+
+export type TradeOfferStatus = "Pending" | "Accepted" | "Rejected" | "Cancelled" | "Completed";
+
+export interface TradeOfferResponse {
+    id: number;
+    conversationId: number;
+    proposerId: string;
+    receiverId: string;
+    offeredItemId: number;
+    offeredItemName: string | null;
+    requestedItemId: number;
+    requestedItemName: string | null;
+    status: TradeOfferStatus;
+    createdAt: string;
+    respondedAt: string | null;
+}
+
+export interface CreateTradeOfferRequest {
+    requestedItemId: number;
+    offeredItemId: number;
+    note?: string;
 }
