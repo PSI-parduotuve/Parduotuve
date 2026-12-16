@@ -40,15 +40,16 @@ public class ChatService : IChatService
                 "Negalite pradėti pokalbio su savimi.");
 
         var existingConversation = await _context.Conversations
+            .OrderByDescending(c => c.Id)
             .FirstOrDefaultAsync(c =>
-                c.ItemId == itemId &&
-                ((c.User1Id == currentUserId &&
-                  c.User2Id == item.OwnerId) ||
-                 (c.User1Id == item.OwnerId &&
-                  c.User2Id == currentUserId)));
+                (c.User1Id == currentUserId &&
+                 c.User2Id == item.OwnerId) ||
+                (c.User1Id == item.OwnerId &&
+                 c.User2Id == currentUserId));
 
         if (existingConversation != null)
         {
+            existingConversation.ItemId = itemId;
             existingConversation.User1DeletedAt = null;
             existingConversation.User2DeletedAt = null;
 

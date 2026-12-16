@@ -52,6 +52,10 @@ export interface Conversation {
     user2Id: string;
     itemId: number;
     itemName?: string | null;
+    lastMessageText?: string | null;
+    lastMessageAt?: string | null;
+    lastMessageSenderId?: string | null;
+    hasUnread?: boolean;
 }
 
 export interface ChatMessage {
@@ -115,4 +119,5 @@ export interface CreateTradeOfferRequest {
     requestedItemId: number;
     offeredItemId: number;
     note?: string;
+    conversationId?: number;
 }

@@ -46,11 +46,21 @@ public sealed class TradeService : ITradeService
         if (await IsItemLockedAsync(requestedItem.Id) || await IsItemLockedAsync(offeredItem.Id))
             throw new InvalidOperationException("Vienas iš daiktų jau yra rezervuotas arba išsiųstas.");
 
-        var conversation = await _context.Conversations
-            .FirstOrDefaultAsync(c =>
-                c.ItemId == requestedItem.Id &&
+        Conversation? conversation = null;
+
+        if (request.ConversationId.HasValue)
+        {
+            conversation = await _context.Conversations.FirstOrDefaultAsync(c =>
+                c.Id == request.ConversationId.Value &&
                 ((c.User1Id == proposerId && c.User2Id == requestedItem.OwnerId) ||
                  (c.User1Id == requestedItem.OwnerId && c.User2Id == proposerId)));
+        }
+
+        conversation ??= await _context.Conversations
+            .OrderByDescending(c => c.Id)
+            .FirstOrDefaultAsync(c =>
+                (c.User1Id == proposerId && c.User2Id == requestedItem.OwnerId) ||
+                (c.User1Id == requestedItem.OwnerId && c.User2Id == proposerId));
 
         if (conversation is null)
         {
@@ -69,14 +79,18 @@ public sealed class TradeService : ITradeService
             conversation.User2DeletedAt = null;
         }
 
-        var duplicatePending = await _context.TradeOffers.AnyAsync(t =>
-            t.ConversationId == conversation.Id &&
-            t.OfferedItemId == offeredItem.Id &&
-            t.RequestedItemId == requestedItem.Id &&
-            t.Status == TradeOfferStatus.Pending);
+        var previousPendingInChat = await _context.TradeOffers
+            .Where(t => t.ConversationId == conversation.Id && t.Status == TradeOfferStatus.Pending)
+            .ToListAsync();
 
-        if (duplicatePending)
-            throw new InvalidOperationException("Toks mainų pasiūlymas jau laukia patvirtinimo.");
+        foreach (var prev in previousPendingInChat)
+        {
+            if (prev.OfferedItemId == offeredItem.Id && prev.RequestedItemId == requestedItem.Id)
+                throw new InvalidOperationException("Toks mainų pasiūlymas jau laukia patvirtinimo.");
+
+            prev.Status = TradeOfferStatus.Rejected;
+            prev.RespondedAt = DateTime.UtcNow;
+        }
 
         var offer = new TradeOffer
         {
@@ -95,11 +109,15 @@ public sealed class TradeService : ITradeService
             ? string.Empty
             : $"\nŽinutė: {request.Note.Trim()}";
 
+        var prefix = previousPendingInChat.Count > 0
+            ? "Pateiktas naujas mainų pasiūlymas (kontrapasiūlymas)"
+            : "Pateiktas mainų pasiūlymas";
+
         var message = new Message
         {
             ConversationId = conversation.Id,
             SenderId = proposerId,
-            Text = $"Pateiktas mainų pasiūlymas: siūlau „{offeredItem.Name}“ už „{requestedItem.Name}“.{notePart}",
+            Text = $"{prefix}: siūlau „{offeredItem.Name}“ už „{requestedItem.Name}“.{notePart}",
             SentAt = DateTime.UtcNow
         };
 
@@ -182,7 +200,7 @@ public sealed class TradeService : ITradeService
         {
             ConversationId = offer.ConversationId,
             SenderId = currentUserId,
-            Text = "Mainų pasiūlymas PRIIMTAS! Abu daiktai rezervuoti — dabar abi pusės turi sukurti ir išsiųsti siuntas.",
+            Text = "Gerai, keičiamės! Mainų pasiūlymas PRIIMTAS — abu daiktai rezervuoti, dabar sukuriame siuntas.",
             SentAt = DateTime.UtcNow
         };
 
@@ -216,7 +234,7 @@ public sealed class TradeService : ITradeService
         {
             ConversationId = offer.ConversationId,
             SenderId = currentUserId,
-            Text = "Mainų pasiūlymas atmestas.",
+            Text = "Šis mainų pasiūlymas atmestas (galite pasiūlyti kitą daiktą mainams).",
             SentAt = DateTime.UtcNow
         };
 
