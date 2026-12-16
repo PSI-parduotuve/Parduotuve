@@ -9,4 +9,5 @@ public sealed record CreateShipmentRequest(
     DeliveryMethod Method,
     string RecipientName,
     string PhoneNumber,
-    string Destination);
+    string Destination,
+    int? TradeOfferId = null);
