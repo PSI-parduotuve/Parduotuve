@@ -52,6 +52,10 @@ export interface Conversation {
     user2Id: string;
     itemId: number;
     itemName?: string | null;
+    lastMessageText?: string | null;
+    lastMessageAt?: string | null;
+    lastMessageSenderId?: string | null;
+    hasUnread?: boolean;
 }
 
 export interface ChatMessage {
@@ -92,4 +96,28 @@ export interface CreateShipmentRequest {
     recipientName: string;
     phoneNumber: string;
     destination: string;
+    tradeOfferId?: number;
+}
+
+export type TradeOfferStatus = "Pending" | "Accepted" | "Rejected" | "Cancelled" | "Completed";
+
+export interface TradeOfferResponse {
+    id: number;
+    conversationId: number;
+    proposerId: string;
+    receiverId: string;
+    offeredItemId: number;
+    offeredItemName: string | null;
+    requestedItemId: number;
+    requestedItemName: string | null;
+    status: TradeOfferStatus;
+    createdAt: string;
+    respondedAt: string | null;
+}
+
+export interface CreateTradeOfferRequest {
+    requestedItemId: number;
+    offeredItemId: number;
+    note?: string;
+    conversationId?: number;
 }

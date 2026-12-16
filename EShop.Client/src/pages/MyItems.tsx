@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ItemDto } from "../types";
-import CreateShipmentModal from "../components/CreateShipmentModal";
 
 const conditionLabels: Record<string, string> = {
   New: "Naujas",
@@ -26,7 +25,6 @@ export default function MyItems() {
   const [serverItems, setServerItems] = useState<ItemDto[]>([]);
   const [savedItems, setSavedItems] = useState<ItemDto[]>([]);
   const [activeTab, setActiveTab] = useState<"mine" | "saved">("mine");
-  const [shippingItem, setShippingItem] = useState<ItemDto | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingSaved, setIsLoadingSaved] = useState(true);
@@ -197,6 +195,9 @@ export default function MyItems() {
     if (res.ok) {
       setStatusMessage("Skelbimas pašalintas!");
       loadItems();
+    } else if (res.status === 409) {
+      const msg = await res.text();
+      setStatusMessage(msg || "Šio daikto ištrinti negalima, nes jis dalyvauja mainuose.");
     }
   };
 
@@ -415,7 +416,7 @@ export default function MyItems() {
                   className={`nav-link ${activeTab === "mine" ? "active" : ""}`}
                   onClick={() => setActiveTab("mine")}
                 >
-                  Mano pasiūlymai ({serverItems.length})
+                  Mano laisvi daiktai ({serverItems.length})
                 </button>
               </li>
               <li className="nav-item ms-2">
@@ -435,7 +436,7 @@ export default function MyItems() {
               <>
                 {isLoading && <p className="text-muted">Kraunama iš serverio...</p>}
                 {!isLoading && serverItems.length === 0 && (
-                  <p className="text-muted">Šiuo metu nesate įkėlę jokių daiktų.</p>
+                  <p className="text-muted">Šiuo metu neturite laisvų daiktų mainams.</p>
                 )}
                 <ul className="list-group">
                   {serverItems.map((item) => (
@@ -455,13 +456,6 @@ export default function MyItems() {
                         <Link to={`/item/${item.id}`} className="btn btn-outline-primary btn-sm">
                           Peržiūrėti
                         </Link>
-                        <button
-                          type="button"
-                          className="btn btn-outline-success btn-sm"
-                          onClick={() => setShippingItem(item)}
-                        >
-                          Siųsti
-                        </button>
                         <button
                           className="btn btn-outline-danger btn-sm"
                           onClick={() => deleteItem(item.id)}
@@ -515,17 +509,6 @@ export default function MyItems() {
           </div>
         </div>
       </div>
-
-      {shippingItem && (
-        <CreateShipmentModal
-          itemId={shippingItem.id}
-          itemName={shippingItem.name}
-          onClose={() => setShippingItem(null)}
-          onCreated={() =>
-            setStatusMessage("Siunta sėkmingai sukurta! Peržiūrėkite skiltyje „Siuntos“.")
-          }
-        />
-      )}
     </div>
   );
 }

@@ -20,7 +20,7 @@ const statusConfig: Record<ShipmentStatus, { label: string; badge: string }> = {
     Created: { label: "Paruošta siuntimui", badge: "bg-warning text-dark" },
     Shipped: { label: "Išsiųsta", badge: "bg-primary" },
     Arrived: { label: "Atvyko, laukia atsiėmimo", badge: "bg-info text-dark" },
-    Delivered: { label: "Gauta / Pristatyta", badge: "bg-success" },
+    Delivered: { label: "Pristatyta", badge: "bg-success" },
     Cancelled: { label: "Atšaukta", badge: "bg-secondary" },
 };
 
@@ -95,36 +95,36 @@ export default function Shipments() {
         }
     }
 
-async function handleSimulateArrival(id: number) {
-    setBusyId(id);
-    setError(null);
-    setSuccess(null);
-    try {
-        await simulateArrival(id);
-        setSuccess("Siunta atvyko į paskirties vietą (simuliacija).");
-        await loadShipments();
-    } catch (err) {
-        setError(err instanceof Error ? err.message : "Nepavyko simuliuoti atvykimo.");
-    } finally {
-        setBusyId(null);
+    async function handleSimulateArrival(id: number) {
+        setBusyId(id);
+        setError(null);
+        setSuccess(null);
+        try {
+            await simulateArrival(id);
+            setSuccess("Siunta atvyko į paskirties vietą (simuliacija).");
+            await loadShipments();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Nepavyko simuliuoti atvykimo.");
+        } finally {
+            setBusyId(null);
+        }
     }
-}
 
-async function handleConfirmReceived(id: number) {
-    if (!window.confirm("Ar tikrai gavote šią siuntą?")) return;
-    setBusyId(id);
-    setError(null);
-    setSuccess(null);
-    try {
-        await confirmReceived(id);
-        setSuccess("Siunta pažymėta kaip gauta!");
-        await loadShipments();
-    } catch (err) {
-        setError(err instanceof Error ? err.message : "Nepavyko patvirtinti gavimo.");
-    } finally {
-        setBusyId(null);
+    async function handleConfirmReceived(id: number) {
+        if (!window.confirm("Ar tikrai gavote šią siuntą?")) return;
+        setBusyId(id);
+        setError(null);
+        setSuccess(null);
+        try {
+            await confirmReceived(id);
+            setSuccess("Siunta pažymėta kaip gauta!");
+            await loadShipments();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Nepavyko patvirtinti gavimo.");
+        } finally {
+            setBusyId(null);
+        }
     }
-}
 
     async function handleCancel(id: number) {
         if (!window.confirm("Ar tikrai norite atšaukti šią siuntą?")) return;
@@ -148,25 +148,23 @@ async function handleConfirmReceived(id: number) {
     }
 
     const outgoingActive = shipments.filter(
-        (s) => s.senderId === user?.id && s.status !== "Delivered"
+        (s) => s.senderId === user?.id && s.status !== "Delivered" && s.status !== "Cancelled"
     );
 
     const incomingActive = shipments.filter(
-        (s) => s.receiverId === user?.id && s.status !== "Delivered"
+        (s) => s.receiverId === user?.id && s.status !== "Delivered" && s.status !== "Cancelled"
     );
 
-    const completedShipments = shipments.filter(
-        (s) => s.status === "Delivered"
+    const receivedShipments = shipments.filter(
+        (s) => s.status === "Delivered" && s.receiverId === user?.id
+    );
+
+    const givenAwayShipments = shipments.filter(
+        (s) => s.status === "Delivered" && s.senderId === user?.id
     );
 
     const renderCard = (s: ShipmentResponse, isOutgoing: boolean) => {
         const st = statusConfig[s.status];
-        const roleLabel =
-            s.status === "Delivered"
-                ? s.receiverId === user?.id
-                    ? "Gavote šią prekę"
-                    : "Atidavėte šią prekę"
-                : null;
 
         return (
             <div key={s.id} className="card mb-3 shadow-sm">
@@ -176,12 +174,7 @@ async function handleConfirmReceived(id: number) {
                             <h5 className="card-title mb-1">
                                 {s.itemName ?? `Prekė #${s.itemId}`}
                             </h5>
-                            <span className={`badge ${st.badge} me-1`}>{st.label}</span>
-                            {roleLabel && (
-                                <span className="badge bg-light text-dark border">
-                                    {roleLabel}
-                                </span>
-                            )}
+                            <span className={`badge ${st.badge}`}>{st.label}</span>
                         </div>
                         <small className="text-muted">
                             {new Date(s.createdAt).toLocaleDateString()}
@@ -211,7 +204,7 @@ async function handleConfirmReceived(id: number) {
                         )}
                         {s.deliveredAt && (
                             <div className="text-success fw-semibold">
-                                Gauta: {new Date(s.deliveredAt).toLocaleString()}
+                                Pristatyta: {new Date(s.deliveredAt).toLocaleString()}
                             </div>
                         )}
                     </div>
@@ -249,9 +242,9 @@ async function handleConfirmReceived(id: number) {
                             </button>
                         </div>
                     )}
+
                     {s.status === "Shipped" && (
                         <div className="border-top pt-3 mt-2">
-                            {/* demo button */}
                             <button
                                 type="button"
                                 className="btn btn-outline-secondary btn-sm"
@@ -288,7 +281,7 @@ async function handleConfirmReceived(id: number) {
             {success && <div className="alert alert-success">{success}</div>}
 
             <div className="row">
-                <div className="col-lg-4 mb-4">
+                <div className="col-md-6 col-xl-3 mb-4">
                     <h5 className="mb-3">Siunčiamos ({outgoingActive.length})</h5>
                     {outgoingActive.length === 0 ? (
                         <p className="text-muted small">Aktyvių siunčiamų siuntų nėra.</p>
@@ -297,7 +290,7 @@ async function handleConfirmReceived(id: number) {
                     )}
                 </div>
 
-                <div className="col-lg-4 mb-4">
+                <div className="col-md-6 col-xl-3 mb-4">
                     <h5 className="mb-3">Gaunamos ({incomingActive.length})</h5>
                     {incomingActive.length === 0 ? (
                         <p className="text-muted small">Šiuo metu siuntų nelaukiate.</p>
@@ -306,16 +299,25 @@ async function handleConfirmReceived(id: number) {
                     )}
                 </div>
 
-                <div className="col-lg-4 mb-4">
+                <div className="col-md-6 col-xl-3 mb-4">
                     <h5 className="mb-3 text-success">
-                        Jau gautos / Atiduotos ({completedShipments.length})
+                        Jau gautos ({receivedShipments.length})
                     </h5>
-                    {completedShipments.length === 0 ? (
-                        <p className="text-muted small">
-                            Dar nėra užbaigtų (gautų) siuntų.
-                        </p>
+                    {receivedShipments.length === 0 ? (
+                        <p className="text-muted small">Dar nesate gavę siuntų.</p>
                     ) : (
-                        completedShipments.map((s) => renderCard(s, false))
+                        receivedShipments.map((s) => renderCard(s, false))
+                    )}
+                </div>
+
+                <div className="col-md-6 col-xl-3 mb-4">
+                    <h5 className="mb-3 text-primary">
+                        Atiduotos ({givenAwayShipments.length})
+                    </h5>
+                    {givenAwayShipments.length === 0 ? (
+                        <p className="text-muted small">Dar nesate atidavę siuntų.</p>
+                    ) : (
+                        givenAwayShipments.map((s) => renderCard(s, false))
                     )}
                 </div>
             </div>

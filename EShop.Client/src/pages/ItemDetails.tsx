@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import type { ItemDto, ItemCategory } from "../types";
 import { ItemInteractions } from "../components/ItemInteractions";
 import { useAuth } from "../AuthContextValue";
+import { proposeTrade } from "../services/tradeService";
+import ProposeTradeModal from "../components/ProposeTradeModal";
 
 const categoryNames: Record<ItemCategory, string> = {
     Clothing: "Drabužiai",
@@ -43,7 +45,7 @@ export default function ItemDetails() {
     const [isSaved, setIsSaved] = useState(false);
     const [isSavingLoading, setIsSavingLoading] = useState(false);
     const [isStartingChat, setIsStartingChat] = useState(false);
-    const [isProposingTrade, setIsProposingTrade] = useState(false);
+    const [showTradeModal, setShowTradeModal] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -113,7 +115,7 @@ export default function ItemDetails() {
         }
     };
 
-    const startConversationWithOptionalMessage = async (initialMessage?: string) => {
+    const handleStartChat = async () => {
         if (!item) return;
 
         if (!user) {
@@ -122,46 +124,29 @@ export default function ItemDetails() {
             return;
         }
 
-        const res = await fetch(
-            `http://localhost:5145/api/Chat/conversations?itemId=${item.id}`,
-            {
-                method: "POST",
-                credentials: "include",
-            }
-        );
-
-        if (res.status === 401) {
-            alert("Pirmiausia prisijunkite.");
-            navigate("/login");
-            return;
-        }
-
-        if (!res.ok) {
-            const errorMessage = await res.text();
-            throw new Error(errorMessage || "Nepavyko pradėti pokalbio.");
-        }
-
-        const data: { id: number } = await res.json();
-
-        if (initialMessage) {
-            await fetch(
-                `http://localhost:5145/api/Chat/conversations/${data.id}/messages`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    credentials: "include",
-                    body: JSON.stringify({ text: initialMessage }),
-                }
-            );
-        }
-
-        navigate(`/chats/${data.id}`);
-    };
-
-    const handleStartChat = async () => {
         setIsStartingChat(true);
         try {
-            await startConversationWithOptionalMessage();
+            const res = await fetch(
+                `http://localhost:5145/api/Chat/conversations?itemId=${item.id}`,
+                {
+                    method: "POST",
+                    credentials: "include",
+                }
+            );
+
+            if (res.status === 401) {
+                alert("Pirmiausia prisijunkite.");
+                navigate("/login");
+                return;
+            }
+
+            if (!res.ok) {
+                const errorMessage = await res.text();
+                throw new Error(errorMessage || "Nepavyko pradėti pokalbio.");
+            }
+
+            const data: { id: number } = await res.json();
+            navigate(`/chats/${data.id}`);
         } catch (error) {
             alert(error instanceof Error ? error.message : "Nepavyko pradėti pokalbio.");
         } finally {
@@ -169,18 +154,28 @@ export default function ItemDetails() {
         }
     };
 
-    const handleProposeTrade = async () => {
-        if (!item) return;
-        setIsProposingTrade(true);
-        try {
-            await startConversationWithOptionalMessage(
-                `Sveiki! Norėčiau pasiūlyti mainus dėl daikto „${item.name}“.`
-            );
-        } catch (error) {
-            alert(error instanceof Error ? error.message : "Nepavyko išsiųsti mainų pasiūlymo.");
-        } finally {
-            setIsProposingTrade(false);
+    const handleOpenTradeModal = () => {
+        if (!user) {
+            alert("Pirmiausia prisijunkite.");
+            navigate("/login");
+            return;
         }
+        setShowTradeModal(true);
+    };
+
+    const handleSubmitTradeOffer = async (
+        offeredItem: ItemDto,
+        customNote: string
+    ) => {
+        if (!item) return;
+
+        const createdOffer = await proposeTrade({
+            requestedItemId: item.id,
+            offeredItemId: offeredItem.id,
+            note: customNote || undefined,
+        });
+
+        navigate(`/chats/${createdOffer.conversationId}`);
     };
 
     const category = item?.itemType;
@@ -328,10 +323,9 @@ export default function ItemDetails() {
                                 <div className="d-flex align-items-center flex-wrap gap-2">
                                     <button
                                         className="btn btn-success"
-                                        onClick={handleProposeTrade}
-                                        disabled={isProposingTrade}
+                                        onClick={handleOpenTradeModal}
                                     >
-                                        {isProposingTrade ? "Siunčiama..." : " Siūlyti mainus"}
+                                        Siūlyti mainus
                                     </button>
 
                                     <button
@@ -340,7 +334,7 @@ export default function ItemDetails() {
                                         onClick={handleToggleSave}
                                         disabled={isSavingLoading}
                                     >
-                                        {isSaved ? " Įsiminta" : "Įsiminti"}
+                                        {isSaved ? "Įsiminta" : "Įsiminti"}
                                     </button>
 
                                     <button
@@ -348,7 +342,6 @@ export default function ItemDetails() {
                                         onClick={handleStartChat}
                                         disabled={isStartingChat}
                                     >
-                                        {" "}
                                         {isStartingChat
                                             ? "Atidaromas pokalbis..."
                                             : "Parašyti žinutę"}
@@ -360,6 +353,14 @@ export default function ItemDetails() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {showTradeModal && item && (
+                <ProposeTradeModal
+                    targetItem={item}
+                    onClose={() => setShowTradeModal(false)}
+                    onSubmitOffer={handleSubmitTradeOffer}
+                />
             )}
         </div>
     );

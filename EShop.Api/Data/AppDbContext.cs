@@ -22,6 +22,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<ItemReport> ItemReports => Set<ItemReport>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<TradeOffer> TradeOffers => Set<TradeOffer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,8 +64,18 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .HasIndex(s => s.ReceiverId);
 
         modelBuilder.Entity<Shipment>()
+            .HasIndex(s => s.TradeOfferId);
+
+        modelBuilder.Entity<Shipment>()
             .HasIndex(s => s.ItemId)
             .IsUnique()
             .HasFilter("\"Status\" <> 'Cancelled'");
+
+        modelBuilder.Entity<TradeOffer>()
+            .Property(t => t.Status)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<TradeOffer>()
+            .HasIndex(t => t.ConversationId);
     }
 }

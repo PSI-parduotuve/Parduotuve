@@ -6,6 +6,7 @@ public class Shipment
 {
     public int Id { get; set; }
     public int ItemId { get; set; }
+    public int? TradeOfferId { get; set; }
     public string SenderId { get; set; } = string.Empty;
     public string ReceiverId { get; set; } = string.Empty;
 
