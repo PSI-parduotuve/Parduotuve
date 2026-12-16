@@ -63,24 +63,38 @@ export default function ChatDetails() {
     useEffect(() => {
         if (!conversationId || !currentUserId) return;
 
-        getConversations()
-            .then((list) => {
-                const conv = list.find((c) => c.id === Number(conversationId));
-                if (!conv) return;
+        let active = true;
+        const convIdNum = Number(conversationId);
 
-                const otherUserId =
-                    conv.user1Id === currentUserId ? conv.user2Id : conv.user1Id;
+        Promise.all([
+            getConversations(),
+            getTradeOffersByConversation(convIdNum),
+            getMyShipments(),
+        ])
+            .then(([list, loadedOffers, loadedShipments]) => {
+                if (!active) return;
 
-                setChatInfo({
-                    itemId: conv.itemId,
-                    itemName: conv.itemName ?? null,
-                    receiverId: otherUserId,
-                });
+                const conv = list.find((c) => c.id === convIdNum);
+                if (conv) {
+                    const otherUserId =
+                        conv.user1Id === currentUserId ? conv.user2Id : conv.user1Id;
+
+                    setChatInfo({
+                        itemId: conv.itemId,
+                        itemName: conv.itemName ?? null,
+                        receiverId: otherUserId,
+                    });
+                }
+
+                setOffers(loadedOffers);
+                setShipments(loadedShipments);
             })
             .catch(() => { });
 
-        void refreshTradeState();
-    }, [conversationId, currentUserId, refreshTradeState]);
+        return () => {
+            active = false;
+        };
+    }, [conversationId, currentUserId]);
 
     useEffect(() => {
         if (!conversationId) return;
@@ -313,7 +327,7 @@ export default function ChatDetails() {
                     <div className="card-body">
                         <p className="mb-2">
                             <strong>Jūs atiduodate:</strong>{" "}
-                            {myItemInOffer?.name ?? `#${myItemInOffer?.id}`} &nbsp;|&nbsp;{" "}
+                            {myItemInOffer?.name ?? `#${myItemInOffer?.id}`}{" | "}
                             <strong>Jūs gaunate:</strong>{" "}
                             {theirItemInOffer?.name ?? `#${theirItemInOffer?.id}`}
                         </p>
