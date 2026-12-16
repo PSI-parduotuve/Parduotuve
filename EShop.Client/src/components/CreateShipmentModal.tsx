@@ -7,6 +7,7 @@ interface Props {
     itemId: number;
     itemName?: string | null;
     defaultReceiverId?: string;
+    tradeOfferId?: number;
     onClose: () => void;
     onCreated: () => void;
 }
@@ -15,6 +16,7 @@ export default function CreateShipmentModal({
     itemId,
     itemName,
     defaultReceiverId = "",
+    tradeOfferId,
     onClose,
     onCreated,
 }: Props) {
@@ -40,6 +42,7 @@ export default function CreateShipmentModal({
                 recipientName,
                 phoneNumber,
                 destination,
+                tradeOfferId,
             });
             onCreated();
             onClose();
