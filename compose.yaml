@@ -1,5 +1,5 @@
 services:
-  otel-collector:
+  otel-collector:   # address: localhost:4317 / localhost:4318
     image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
@@ -10,7 +10,7 @@ services:
     depends_on:
       - prometheus
 
-  prometheus:
+  prometheus:       # address: localhost:9090
     image: prom/prometheus:v3.16.0
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -21,7 +21,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
 
-  grafana:
+  grafana:          # address: localhost:3000
     image: grafana/grafana:13.4.0
     volumes:
       - ./observability/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
