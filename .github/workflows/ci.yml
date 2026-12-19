@@ -52,6 +52,9 @@ jobs:
       - name: Test
         run: dotnet test EShop.slnx --no-build --configuration Release
 
+      - name: Smoke test API metrics export
+        run: bash scripts/monitoring-smoke.sh
+
   client-build:
     name: Client build
     runs-on: ubuntu-latest
