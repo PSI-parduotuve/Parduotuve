@@ -46,10 +46,41 @@ public class ReportsControllerTests
         var mockService = new Mock<IReportService>();
         mockService.Setup(s => s.DismissAsync(5)).ReturnsAsync(true);
 
-        var controller = new ReportsController(mockService.Object);
+        var controller = new ReportsController(mockService.Object)
+        {
+            ControllerContext = TestHelpers.CreateControllerContext("moderator-1", "Moderator")
+        };
 
         var result = await controller.DismissReport(5);
 
         Assert.IsType<NoContentResult>(result);
+    }
+
+    [Fact]
+    public async Task GetReportedItemsAndComments_ReturnQueuesForModerator()
+    {
+        var mockService = new Mock<IReportService>();
+        mockService.Setup(service => service.GetReportedItemsAsync())
+            .ReturnsAsync(new List<ReportedItemResponse>
+            {
+                new(1, "Striukė", null, "owner-1", 1, [])
+            });
+        mockService.Setup(service => service.GetReportedCommentsAsync())
+            .ReturnsAsync(new List<ReportedCommentResponse>
+            {
+                new(10, 1, "Striukė", "Netinkamas komentaras", 1, [])
+            });
+        var controller = new ReportsController(mockService.Object)
+        {
+            ControllerContext = TestHelpers.CreateControllerContext("moderator-1", "Moderator")
+        };
+
+        var itemsResult = await controller.GetReportedItems();
+        var commentsResult = await controller.GetReportedComments();
+
+        var itemsOk = Assert.IsType<OkObjectResult>(itemsResult.Result);
+        var commentsOk = Assert.IsType<OkObjectResult>(commentsResult.Result);
+        Assert.Single(Assert.IsType<List<ReportedItemResponse>>(itemsOk.Value));
+        Assert.Single(Assert.IsType<List<ReportedCommentResponse>>(commentsOk.Value));
     }
 }

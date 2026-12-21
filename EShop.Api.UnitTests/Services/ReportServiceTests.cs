@@ -21,6 +21,25 @@ public class ReportServiceTests
     }
 
     [Fact]
+    public async Task GetReportedItemsAsync_GroupsReportsAndExcludesDismissedReports()
+    {
+        await using var context = TestHelpers.CreateInMemoryContext();
+        context.Items.Add(new Clothing { Id = 1, Name = "Preke", OwnerId = "owner-1" });
+        await context.SaveChangesAsync();
+        var service = new ReportService(context);
+        await service.ReportItemAsync(1, "reporter-1", "Pirma priežastis");
+        await service.ReportItemAsync(1, "reporter-2", "Antra priežastis");
+
+        var grouped = Assert.Single(await service.GetReportedItemsAsync());
+        Assert.Equal(2, grouped.ReportCount);
+        Assert.Equal(2, grouped.Reports.Count);
+
+        Assert.True(await service.DismissAsync(grouped.Reports[0].Id));
+        var remaining = Assert.Single(await service.GetReportedItemsAsync());
+        Assert.Equal(1, remaining.ReportCount);
+    }
+
+    [Fact]
     public async Task ReportItemAsync_DuplicateReport_ThrowsModerationException()
     {
         await using var context = TestHelpers.CreateInMemoryContext();
@@ -31,6 +50,29 @@ public class ReportServiceTests
 
         await Assert.ThrowsAsync<ModerationException>(() =>
             service.ReportItemAsync(1, "reporter-1", "Dar karta"));
+    }
+
+    [Fact]
+    public async Task ReportItemAsync_ItemDoesNotExist_ThrowsKeyNotFound()
+    {
+        await using var context = TestHelpers.CreateInMemoryContext();
+        var service = new ReportService(context);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.ReportItemAsync(999, "reporter-1", "Spamas"));
+    }
+
+    [Fact]
+    public async Task ReportCommentAsync_DuplicateReport_ThrowsModerationException()
+    {
+        await using var context = TestHelpers.CreateInMemoryContext();
+        context.ItemComments.Add(new ItemComment { Id = 10, ItemId = 1, UserId = "author-1", Text = "Komentaras" });
+        await context.SaveChangesAsync();
+        var service = new ReportService(context);
+        await service.ReportCommentAsync(10, "reporter-1", "Netinkamas");
+
+        await Assert.ThrowsAsync<ModerationException>(() =>
+            service.ReportCommentAsync(10, "reporter-1", "Dar karta"));
     }
 
     [Fact]
