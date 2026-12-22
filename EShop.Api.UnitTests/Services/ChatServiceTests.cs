@@ -1,6 +1,8 @@
 using EShop.Api.Hubs;
+using EShop.Api.Models.Chat;
 using EShop.Api.Models.Items;
 using EShop.Api.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 using Moq;
 
@@ -33,6 +35,45 @@ public class ChatServiceTests
         Assert.False(result.IsNotFound);
         Assert.False(result.IsBadRequest);
         Assert.True(result.Value > 0);
+    }
+
+    [Fact]
+    public async Task CreateConversationAsync_ExistingConversationForUsers_ReusesLatestAndRestoresIt()
+    {
+        await using var context = TestHelpers.CreateInMemoryContext();
+        var deletedAt = DateTime.UtcNow;
+        context.Items.AddRange(
+            new Clothing { Id = 1, Name = "Striuke", OwnerId = "owner-1" },
+            new Clothing { Id = 2, Name = "Paltas", OwnerId = "owner-1" });
+        context.Conversations.AddRange(
+            new Conversation
+            {
+                Id = 1,
+                User1Id = "buyer-1",
+                User2Id = "owner-1",
+                ItemId = 1
+            },
+            new Conversation
+            {
+                Id = 2,
+                User1Id = "owner-1",
+                User2Id = "buyer-1",
+                ItemId = 1,
+                User1DeletedAt = deletedAt,
+                User2DeletedAt = deletedAt
+            });
+        await context.SaveChangesAsync();
+
+        var service = new ChatService(context, CreateHubMock().Object);
+
+        var result = await service.CreateConversationAsync(2, "buyer-1");
+
+        var latestConversation = await context.Conversations.FindAsync(2);
+        Assert.Equal(2, result.Value);
+        Assert.Equal(2, await context.Conversations.CountAsync());
+        Assert.Equal(2, latestConversation!.ItemId);
+        Assert.Null(latestConversation.User1DeletedAt);
+        Assert.Null(latestConversation.User2DeletedAt);
     }
 
     [Fact]
